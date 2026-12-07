@@ -12,7 +12,6 @@ st.set_page_config(page_title="CTC-Cluster Explorer", layout="wide")
 st.title("CTC-Cluster Gene Expression Explorer")
 st.markdown(
     "Interactive single-cell analysis comparing **Single CTCs** vs. **CTC Clusters** "
-    "(inspired by metastasis research at the Aceto Lab, ETH Zurich)."
 )
 
 # --- LOAD DATA ---
@@ -52,7 +51,7 @@ st.sidebar.header("1. Select Data Source")
 data_choice = st.sidebar.radio(
     "Choose dataset to analyze:",
     [
-        "CTC-Cluster Model (Aceto Signature)",
+        "CTC-Cluster Model",
         "Public scRNA-seq Dataset (700+ Cells)",
         "Upload Custom CSV File"
     ]
