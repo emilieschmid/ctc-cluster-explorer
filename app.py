@@ -1,20 +1,64 @@
-import streamlit as st
-import pandas as pd
-import numpy as np
-import seaborn as sns
-import matplotlib.pyplot as plt
-from scipy.stats import mannwhitneyu, pearsonr
-import scanpy as sc
 import io
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+import scanpy as sc
+import streamlit as st
+from scipy.stats import mannwhitneyu, pearsonr
 
-st.set_page_config(page_title="CTC-Cluster Explorer", layout="wide")
+st.set_page_config(
+    page_title="CTC-Cluster Gene Expression Explorer",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# Subtle styling for a cleaner, publication-grade interface
+st.markdown(
+    """
+    <style>
+        .block-container {
+            padding-top: 2.2rem;
+            padding-bottom: 2.5rem;
+        }
+        h1 {
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.2rem;
+        }
+        .subtitle {
+            color: #6B7280;
+            font-size: 1.02rem;
+            margin-bottom: 1.5rem;
+        }
+        div[data-testid="stMetric"] {
+            background-color: #FDF2F6;
+            border: 1px solid #F9D5E2;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+        }
+        .stat-note {
+            background-color: #F9FAFB;
+            border-left: 3px solid #9E1946;
+            padding: 0.7rem 1rem;
+            font-size: 0.92rem;
+            color: #374151;
+            border-radius: 0 6px 6px 0;
+            margin-top: 0.5rem;
+            margin-bottom: 0.8rem;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
 
 st.title("CTC-Cluster Gene Expression Explorer")
 st.markdown(
-    "Interactive single-cell analysis comparing **Single CTCs** vs. **CTC Clusters**"
+    '<div class="subtitle">Comparative single-cell expression and co-expression analysis of circulating tumor cells</div>',
+    unsafe_allow_html=True
 )
 
-# --- LOAD DATA ---
+# --- DATA LOADING ---
 @st.cache_data
 def load_ctc_model():
     np.random.seed(42)
@@ -31,134 +75,171 @@ def load_ctc_model():
     df = pd.DataFrame(data)
     genes = [c for c in df.columns if c != "Group"]
     df[genes] = df[genes].clip(lower=0)
-    # Cluster Signature Score (mean expression of JUP, MKI67, POU5F1)
     df["Cluster_Signature_Score"] = df[["JUP", "MKI67", "POU5F1"]].mean(axis=1)
     return df
 
 @st.cache_data
 def load_real_sc_data():
-    # Loads a publicly verified single-cell dataset via Scanpy
     adata = sc.datasets.pbmc68k_reduced()
     df = pd.DataFrame(adata.X, columns=adata.var_names)
-    # Convert categorical labels to plain strings to drop unused categories
     df["Group"] = adata.obs["bulk_labels"].astype(str).values
-    # Select the two most abundant cell populations for a clean 2-group comparison
     top2 = df["Group"].value_counts().index[:2]
     df = df[df["Group"].isin(top2)].copy()
     return df
 
-# --- SIDEBAR ---
-st.sidebar.header("1. Select Data Source")
-data_choice = st.sidebar.radio(
-    "Choose dataset to analyze:",
-    [
-        "CTC-Cluster Model",
-        "Public scRNA-seq Dataset (700+ Cells)",
-        "Upload Custom CSV File"
-    ]
-)
-
-df = None
-if data_choice == "CTC-Cluster Model":
-    df = load_ctc_model()
-elif data_choice == "Public scRNA-seq Dataset (700+ Cells)":
-    with st.spinner("Loading single-cell dataset..."):
-        df = load_real_sc_data()
-else:
-    uploaded_file = st.sidebar.file_uploader("Upload CSV table", type=["csv"])
-    st.sidebar.caption("Format: One column named 'Group' (or 'Gruppe') followed by numeric gene expression columns.")
-    if uploaded_file is not None:
-        df = pd.read_csv(uploaded_file)
-
-if df is None:
-    st.info("Please upload a CSV file in the sidebar or select one of the built-in datasets.")
-    st.stop()
-
-# Identify group column and numeric gene columns
-if "Group" in df.columns:
-    group_col = "Group"
-elif "Gruppe" in df.columns:
-    group_col = "Gruppe"
-else:
-    group_col = df.columns[0]
-
-df[group_col] = df[group_col].astype(str)
-gene_list = [c for c in df.select_dtypes(include=[np.number]).columns if c != group_col]
-group_names = df[group_col].unique()
-
-# Dynamic color palette supporting 2, 3, or more groups cleanly
-base_colors = ["#4C72B0", "#DD8452", "#55A868", "#C44E52", "#8172B3"]
-palette = base_colors[:len(group_names)] if len(group_names) <= len(base_colors) else "Set2"
-
-st.sidebar.header("2. Select Genes")
-gene_1 = st.sidebar.selectbox("Gene 1 (Violin Plot & X-Axis):", gene_list, index=0)
-gene_2 = st.sidebar.selectbox("Gene 2 (Correlation Y-Axis):", gene_list, index=min(1, len(gene_list) - 1))
-
-# --- MAIN PANEL ---
-col1, col2 = st.columns(2)
-
-with col1:
-    st.subheader(f"Expression: {gene_1}")
-    g1_vals = df[df[group_col] == group_names[0]][gene_1].dropna()
-    g2_vals = df[df[group_col] == group_names[1]][gene_1].dropna()
-    _, p_val = mannwhitneyu(g1_vals, g2_vals)
-    diff = g2_vals.median() - g1_vals.median()
-
-    fig1, ax1 = plt.subplots(figsize=(6, 4.5))
-    sns.violinplot(
-        data=df, x=group_col, y=gene_1, hue=group_col,
-        palette=palette, inner="box", legend=False, ax=ax1
-    )
-    sns.stripplot(data=df, x=group_col, y=gene_1, color="black", alpha=0.4, size=4, ax=ax1)
-    ax1.set_title(f"{gene_1} ({group_names[0]} vs. {group_names[1]})\nMann-Whitney U p = {p_val:.2e}", fontsize=10)
-    ax1.set_ylabel("Normalized Expression")
-    ax1.set_xlabel("")
-    plt.xticks(rotation=10)
-    plt.tight_layout()
-    st.pyplot(fig1)
-
-    m1, m2, m3 = st.columns(3)
-    m1.metric(f"Median {group_names[0]}", f"{g1_vals.median():.2f}")
-    m2.metric(f"Median {group_names[1]}", f"{g2_vals.median():.2f}")
-    m3.metric("Difference (Median)", f"{diff:+.2f}")
-
-    buf = io.BytesIO()
-    fig1.savefig(buf, format="png", dpi=300)
-    st.download_button(
-        "Download Expression Plot (300 DPI PNG)",
-        data=buf.getvalue(),
-        file_name=f"{gene_1}_expression.png",
-        mime="image/png"
+# --- SIDEBAR CONTROLS ---
+with st.sidebar:
+    st.markdown("### Dataset")
+    data_choice = st.radio(
+        "Data source",
+        [
+            "CTC-Cluster Model",
+            "Public scRNA-seq Dataset (700+ Cells)",
+            "Upload Custom CSV File"
+        ],
+        label_visibility="collapsed"
     )
 
-with col2:
-    st.subheader(f"Correlation: {gene_1} vs. {gene_2}")
-    r_val, p_corr = pearsonr(df[gene_1], df[gene_2])
+    df = None
+    if data_choice == "CTC-Cluster Model":
+        df = load_ctc_model()
+    elif data_choice == "Public scRNA-seq Dataset (700+ Cells)":
+        with st.spinner("Loading dataset..."):
+            df = load_real_sc_data()
+    else:
+        uploaded_file = st.file_uploader("Upload CSV", type=["csv"])
+        st.caption("Expected format: a 'Group' column followed by numeric gene columns.")
+        if uploaded_file is not None:
+            df = pd.read_csv(uploaded_file)
 
-    fig2, ax2 = plt.subplots(figsize=(6, 4.5))
-    sns.scatterplot(
-        data=df, x=gene_1, y=gene_2, hue=group_col,
-        palette=palette, s=50, alpha=0.8, ax=ax2
-    )
-    ax2.set_title(f"Pearson Correlation: r = {r_val:.2f} (p = {p_corr:.2e})", fontsize=10)
-    plt.tight_layout()
-    st.pyplot(fig2)
+    if df is None:
+        st.info("Upload a CSV file or select one of the built-in datasets to begin.")
+        st.stop()
 
-    st.info(f"**Statistical Summary:** Pearson correlation coefficient **r = {r_val:.2f}** (p = {p_corr:.2e}).")
-    buf2 = io.BytesIO()
-    fig2.savefig(buf2, format="png", dpi=300)
-    st.download_button(
-        "Download Correlation Plot (300 DPI PNG)",
-        data=buf2.getvalue(),
-        file_name=f"{gene_1}_vs_{gene_2}_correlation.png",
-        mime="image/png"
-    )
+    if "Group" in df.columns:
+        group_col = "Group"
+    elif "Gruppe" in df.columns:
+        group_col = "Gruppe"
+    else:
+        group_col = df.columns[0]
 
-with st.expander("View Data Table & Export Example CSV"):
-    st.dataframe(df.head(50))
+    df[group_col] = df[group_col].astype(str)
+    gene_list = [c for c in df.select_dtypes(include=[np.number]).columns if c != group_col]
+    group_names = df[group_col].unique()
+
+    st.divider()
+    st.markdown("### Parameters")
+    gene_1 = st.selectbox("Primary gene (expression & X-axis)", gene_list, index=0)
+    gene_2 = st.selectbox("Comparison gene (Y-axis)", gene_list, index=min(1, len(gene_list) - 1))
+
+    if data_choice == "CTC-Cluster Model":
+        st.caption(
+            "**Cluster_Signature_Score** represents the mean expression of *JUP* (cell-cell adhesion), "
+            "*MKI67* (proliferation), and *POU5F1* (stemness)."
+        )
+
+    st.divider()
+    st.caption(f"Loaded {len(df)} cells across {len(gene_list)} features.")
+
+# --- COLOR PALETTE (Light Pink & Deep Pink) ---
+pink_palette = ["#F4A6C1", "#9E1946", "#D95F8C", "#6B0F2F", "#F8C8DC"]
+palette = pink_palette[:len(group_names)] if len(group_names) <= len(pink_palette) else "RdPu"
+
+# Global matplotlib styling
+plt.rcParams.update({
+    "axes.edgecolor": "#D1D5DB",
+    "axes.linewidth": 0.8,
+    "font.size": 9.5
+})
+
+# --- MAIN WORKSPACE ---
+tab_analysis, tab_data = st.tabs(["Expression & Correlation", "Data Table & Export"])
+
+with tab_analysis:
+    col1, col2 = st.columns(2, gap="large")
+
+    with col1:
+        st.markdown(f"#### {gene_1} Distribution")
+        g1_vals = df[df[group_col] == group_names[0]][gene_1].dropna()
+        g2_vals = df[df[group_col] == group_names[1]][gene_1].dropna()
+        _, p_val = mannwhitneyu(g1_vals, g2_vals)
+        diff = g2_vals.median() - g1_vals.median()
+
+        fig1, ax1 = plt.subplots(figsize=(6, 4.3), dpi=150)
+        sns.violinplot(
+            data=df, x=group_col, y=gene_1, hue=group_col,
+            palette=palette, inner="box", legend=False,
+            linewidth=1.1, saturation=0.95, ax=ax1
+        )
+        sns.stripplot(
+            data=df, x=group_col, y=gene_1,
+            color="#2D142C", alpha=0.45, size=4, jitter=0.18, ax=ax1
+        )
+        ax1.set_title(
+            f"{group_names[0]} vs. {group_names[1]}  |  Mann-Whitney U p = {p_val:.2e}",
+            loc="left", fontsize=9.5, color="#374151", pad=10
+        )
+        ax1.set_ylabel("Normalized Expression")
+        ax1.set_xlabel("")
+        ax1.grid(axis="y", linestyle="--", alpha=0.35, color="#D1D5DB")
+        sns.despine(ax=ax1, top=True, right=True)
+        plt.tight_layout()
+        st.pyplot(fig1)
+
+        m1, m2, m3 = st.columns(3)
+        m1.metric(f"Median ({group_names[0]})", f"{g1_vals.median():.2f}")
+        m2.metric(f"Median ({group_names[1]})", f"{g2_vals.median():.2f}")
+        m3.metric("Median Shift", f"{diff:+.2f}")
+
+        buf = io.BytesIO()
+        fig1.savefig(buf, format="png", dpi=300, bbox_inches="tight")
+        st.download_button(
+            "Export figure (PNG, 300 DPI)",
+            data=buf.getvalue(),
+            file_name=f"{gene_1}_expression.png",
+            mime="image/png"
+        )
+
+    with col2:
+        st.markdown(f"#### {gene_1} vs. {gene_2} Co-expression")
+        r_val, p_corr = pearsonr(df[gene_1], df[gene_2])
+
+        fig2, ax2 = plt.subplots(figsize=(6, 4.3), dpi=150)
+        sns.scatterplot(
+            data=df, x=gene_1, y=gene_2, hue=group_col,
+            palette=palette, s=55, alpha=0.85, edgecolor="white", linewidth=0.5, ax=ax2
+        )
+        ax2.set_title(
+            f"Pearson r = {r_val:.2f}  |  p = {p_corr:.2e}",
+            loc="left", fontsize=9.5, color="#374151", pad=10
+        )
+        ax2.legend(title="", frameon=True, facecolor="white", edgecolor="#E5E7EB", fontsize=8.5)
+        ax2.grid(True, linestyle="--", alpha=0.35, color="#D1D5DB")
+        sns.despine(ax=ax2, top=True, right=True)
+        plt.tight_layout()
+        st.pyplot(fig2)
+
+        st.markdown(
+            f'<div class="stat-note">Linear correlation between <b>{gene_1}</b> and <b>{gene_2}</b>: '
+            f'<b>r = {r_val:.2f}</b> (two-tailed p = {p_corr:.2e}).</div>',
+            unsafe_allow_html=True
+        )
+
+        buf2 = io.BytesIO()
+        fig2.savefig(buf2, format="png", dpi=300, bbox_inches="tight")
+        st.download_button(
+            "Export figure (PNG, 300 DPI)",
+            data=buf2.getvalue(),
+            file_name=f"{gene_1}_vs_{gene_2}_correlation.png",
+            mime="image/png"
+        )
+
+with tab_data:
+    st.markdown("#### Expression Matrix Preview")
+    st.dataframe(df.head(100), use_container_width=True)
     csv_data = df.to_csv(index=False).encode("utf-8")
     st.download_button(
-        "Download Current Table as CSV",
+        "Download full dataset (CSV)",
         data=csv_data,
         file_name="ctc_expression_data.csv",
         mime="text/csv"
