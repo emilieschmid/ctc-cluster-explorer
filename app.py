@@ -58,7 +58,7 @@ data_choice = st.sidebar.radio(
 )
 
 df = None
-if data_choice == "CTC-Cluster Model (Aceto Signature)":
+if data_choice == "CTC-Cluster Model":
     df = load_ctc_model()
 elif data_choice == "Public scRNA-seq Dataset (700+ Cells)":
     with st.spinner("Loading single-cell dataset..."):
