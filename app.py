@@ -11,7 +11,7 @@ st.set_page_config(page_title="CTC-Cluster Explorer", layout="wide")
 
 st.title("CTC-Cluster Gene Expression Explorer")
 st.markdown(
-    "Interactive single-cell analysis comparing **Single CTCs** vs. **CTC Clusters** "
+    "Interactive single-cell analysis comparing **Single CTCs** vs. **CTC Clusters**"
 )
 
 # --- LOAD DATA ---
@@ -40,7 +40,8 @@ def load_real_sc_data():
     # Loads a publicly verified single-cell dataset via Scanpy
     adata = sc.datasets.pbmc68k_reduced()
     df = pd.DataFrame(adata.X, columns=adata.var_names)
-    df["Group"] = adata.obs["bulk_labels"].values
+    # Convert categorical labels to plain strings to drop unused categories
+    df["Group"] = adata.obs["bulk_labels"].astype(str).values
     # Select the two most abundant cell populations for a clean 2-group comparison
     top2 = df["Group"].value_counts().index[:2]
     df = df[df["Group"].isin(top2)].copy()
@@ -81,6 +82,7 @@ elif "Gruppe" in df.columns:
 else:
     group_col = df.columns[0]
 
+df[group_col] = df[group_col].astype(str)
 gene_list = [c for c in df.select_dtypes(include=[np.number]).columns if c != group_col]
 group_names = df[group_col].unique()
 
@@ -89,8 +91,8 @@ base_colors = ["#4C72B0", "#DD8452", "#55A868", "#C44E52", "#8172B3"]
 palette = base_colors[:len(group_names)] if len(group_names) <= len(base_colors) else "Set2"
 
 st.sidebar.header("2. Select Genes")
-gene_1 = st.sidebar.selectbox("Primary Gene (Violin Plot):", gene_list, index=0)
-gene_2 = st.sidebar.selectbox("Comparison Gene (Correlation):", gene_list, index=min(1, len(gene_list) - 1))
+gene_1 = st.sidebar.selectbox("Gene 1 (Violin Plot & X-Axis):", gene_list, index=0)
+gene_2 = st.sidebar.selectbox("Gene 2 (Correlation Y-Axis):", gene_list, index=min(1, len(gene_list) - 1))
 
 # --- MAIN PANEL ---
 col1, col2 = st.columns(2)
@@ -111,7 +113,7 @@ with col1:
     ax1.set_title(f"{gene_1} ({group_names[0]} vs. {group_names[1]})\nMann-Whitney U p = {p_val:.2e}", fontsize=10)
     ax1.set_ylabel("Normalized Expression")
     ax1.set_xlabel("")
-    plt.xticks(rotation=15)
+    plt.xticks(rotation=10)
     plt.tight_layout()
     st.pyplot(fig1)
 
