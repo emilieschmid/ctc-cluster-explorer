@@ -1,15 +1,17 @@
-# CTC-Cluster Genexpressions-Explorer
+# CTC-Cluster Gene Expression Explorer
 
-Interaktives Python- und Streamlit-Dashboard zur vergleichenden Einzelzell-Analyse von **Single CTCs** und **CTC-Clustern** (inspiriert durch die Forschung des Aceto Labs an der ETH Zürich).
+Interactive Python and Streamlit dashboard for comparative single-cell gene expression analysis of **Single CTCs** vs. **CTC Clusters** (inspired by metastasis research at the Aceto Lab, ETH Zurich).
 
-## Funktionen
-- **Differential Expression:** Vergleich von Einzelzellen vs. Zell-Clustern mittels Violin-/Boxplots und automatischem Mann-Whitney-U-Test.
-- **Cluster-Signatur-Score:** Kombinierter Score aus zentralen Cluster- und Proliferationsmarkern (*JUP*, *MKI67*, *POU5F1*).
-- **Korrelations-Analyse:** Pearson-Korrelation zwischen zwei frei wählbaren Genen inkl. Scatter-Plot.
-- **Flexibler Daten-Import:** Unterstützt eingebaute scRNA-seq-Datensätze sowie den Drag-and-Drop-Upload eigener CSV-Tabellen.
-- **Publikations-Export:** Direkter Download hochauflösender Grafiken (300 DPI PNG) und gefilterter Datentabellen.
+**Live App:** [https://ctc-cluster-explorer-emilie.streamlit.app](https://ctc-cluster-explorer-emilie.streamlit.app)
 
-## Installation & Start
+## Features
+- **Differential Expression:** Compare single cells vs. cell clusters using violin/box plots and automated Mann-Whitney U testing.
+- **Cluster Signature Score:** Composite score derived from key cluster and proliferation markers (*JUP*, *MKI67*, *POU5F1*).
+- **Correlation Analysis:** Pearson correlation between any two selected genes with an interactive scatter plot.
+- **Flexible Data Import:** Supports built-in scRNA-seq datasets as well as drag-and-drop uploads of custom CSV tables.
+- **Publication Export:** One-click download of high-resolution figures (300 DPI PNG) and filtered data tables.
+
+## Installation & Usage
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
