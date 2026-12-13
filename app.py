@@ -12,18 +12,6 @@ st.set_page_config(
     layout="wide"
 )
 
-# Custom subtle styling
-st.markdown("""
-    <style>
-    .metric-card {
-        background-color: #fdf2f5;
-        padding: 15px;
-        border-radius: 8px;
-        border: 1px solid #f5d0dc;
-    }
-    </style>
-""", unsafe_allow_html=True)
-
 # Title & Subtitle
 st.title("CTC-Cluster Gene Expression Explorer")
 st.caption("Comparative single-cell expression and co-expression analysis of circulating tumor cells")
@@ -35,7 +23,6 @@ def load_ctc_model():
     n_single = 75
     n_cluster = 75
 
-    # Single CTCs: lower adhesion (JUP), proliferation (MKI67), stemness (POU5F1)
     single_data = pd.DataFrame({
         "Cell_ID": [f"Single_{i+1:03d}" for i in range(n_single)],
         "Group": "Single CTC",
@@ -46,7 +33,6 @@ def load_ctc_model():
         "VIM": np.clip(np.random.normal(4.3, 1.2, n_single), 0.5, 10),
     })
 
-    # CTC Clusters: enriched for JUP, MKI67, POU5F1
     cluster_data = pd.DataFrame({
         "Cell_ID": [f"Cluster_{i+1:03d}" for i in range(n_cluster)],
         "Group": "CTC Cluster",
@@ -80,7 +66,6 @@ else:
         st.info("Please upload a CSV file with a 'Group' column (2 groups) and numeric gene expression columns, or switch back to 'CTC-Cluster Model'.")
         st.stop()
 
-# Identify numeric gene columns and groups
 numeric_cols = df.select_dtypes(include=[np.number]).columns.tolist()
 if "Group" not in df.columns or len(numeric_cols) < 2:
     st.error("Dataset must include a 'Group' column and at least two numeric expression columns.")
@@ -137,7 +122,6 @@ with tab1:
         sns.despine(top=True, right=True)
         st.pyplot(fig1)
 
-        # Summary metric boxes
         med1 = g1_vals.median()
         med2 = g2_vals.median()
         shift = med2 - med1
@@ -166,4 +150,34 @@ with tab1:
         fig2, ax2 = plt.subplots(figsize=(5.5, 4.2), dpi=150)
         for grp in [group_1, group_2]:
             sub = valid_df[valid_df["Group"] == grp]
-            ax2.scatter(
+            ax2.scatter(sub[gene_x], sub[gene_y], label=grp, color=palette[grp], alpha=0.85, s=32, edgecolors="none")
+        ax2.set_xlabel(gene_x)
+        ax2.set_ylabel(gene_y)
+        ax2.legend(frameon=True, fontsize=8)
+        sns.despine(top=True, right=True)
+        st.pyplot(fig2)
+
+        st.info(
+            f"Linear correlation between **{gene_x}** and **{gene_y}**: "
+            f"**r = {r_val:.2f}** (two-tailed p = {p_val_r:.2e})."
+        )
+
+        buf2 = io.BytesIO()
+        fig2.savefig(buf2, format="png", dpi=300, bbox_inches="tight")
+        st.download_button(
+            label="Export figure (PNG, 300 DPI)",
+            data=buf2.getvalue(),
+            file_name=f"{gene_x}_vs_{gene_y}_coexpression.png",
+            mime="image/png"
+        )
+
+with tab2:
+    st.subheader("Underlying Expression Data")
+    st.dataframe(df, use_container_width=True)
+    csv_export = df.to_csv(index=False).encode("utf-8")
+    st.download_button(
+        label="Download current dataset (CSV)",
+        data=csv_export,
+        file_name="ctc_expression_data.csv",
+        mime="text/csv"
+    )
