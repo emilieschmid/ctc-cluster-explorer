@@ -12,6 +12,23 @@ st.set_page_config(
     layout="wide"
 )
 
+# Custom CSS für die rosa Kärtchen & Infobox
+st.markdown("""
+    <style>
+    div[data-testid="stMetric"] {
+        background-color: #fdf2f5;
+        border: 1px solid #f5d0dc;
+        padding: 14px 16px;
+        border-radius: 10px;
+    }
+    div[data-testid="stAlert"] {
+        background-color: #fdf2f5;
+        border-left: 4px solid #9e1946;
+        color: #262730;
+    }
+    </style>
+""", unsafe_allow_html=True)
+
 # Title & Subtitle
 st.title("CTC-Cluster Gene Expression Explorer")
 st.caption("Comparative single-cell expression and co-expression analysis of circulating tumor cells")
@@ -108,18 +125,21 @@ with tab1:
         u_stat, p_val_u = stats.mannwhitneyu(g1_vals, g2_vals, alternative="two-sided")
         st.caption(f"{group_1} vs. {group_2}  |  Mann-Whitney U p = {p_val_u:.2e}")
 
-        fig1, ax1 = plt.subplots(figsize=(5.5, 4.2), dpi=150)
+        fig1, ax1 = plt.subplots(figsize=(5.5, 3.8), dpi=150)
         sns.violinplot(
             data=df, x="Group", y=gene_x, order=[group_1, group_2],
-            palette=palette, inner="box", cut=0, ax=ax1, linewidth=1
+            hue="Group", palette=palette, legend=False,
+            inner="box", cut=1.5, ax=ax1, linewidth=0.9
         )
         sns.stripplot(
             data=df, x="Group", y=gene_x, order=[group_1, group_2],
-            color="#333333", alpha=0.45, size=4, jitter=0.15, ax=ax1
+            color="#333333", alpha=0.45, size=3.5, jitter=0.14, ax=ax1
         )
         ax1.set_xlabel("")
-        ax1.set_ylabel("Normalized Expression")
-        sns.despine(top=True, right=True)
+        ax1.set_ylabel("Normalized Expression", fontsize=9)
+        ax1.tick_params(labelsize=9)
+        ax1.grid(axis="y", linestyle="--", alpha=0.3)
+        sns.despine(top=True, right=True, left=True)
         st.pyplot(fig1)
 
         med1 = g1_vals.median()
@@ -147,19 +167,23 @@ with tab1:
         r_val, p_val_r = stats.pearsonr(valid_df[gene_x], valid_df[gene_y])
         st.caption(f"Pearson r = {r_val:.2f}  |  p = {p_val_r:.2e}")
 
-        fig2, ax2 = plt.subplots(figsize=(5.5, 4.2), dpi=150)
+        fig2, ax2 = plt.subplots(figsize=(5.5, 3.8), dpi=150)
         for grp in [group_1, group_2]:
             sub = valid_df[valid_df["Group"] == grp]
-            ax2.scatter(sub[gene_x], sub[gene_y], label=grp, color=palette[grp], alpha=0.85, s=32, edgecolors="none")
-        ax2.set_xlabel(gene_x)
-        ax2.set_ylabel(gene_y)
+            ax2.scatter(sub[gene_x], sub[gene_y], label=grp, color=palette[grp], alpha=0.85, s=28, edgecolors="none")
+        ax2.set_xlabel(gene_x, fontsize=9)
+        ax2.set_ylabel(gene_y, fontsize=9)
+        ax2.tick_params(labelsize=9)
+        ax2.grid(True, linestyle="--", alpha=0.25)
         ax2.legend(frameon=True, fontsize=8)
         sns.despine(top=True, right=True)
         st.pyplot(fig2)
 
-        st.info(
-            f"Linear correlation between **{gene_x}** and **{gene_y}**: "
-            f"**r = {r_val:.2f}** (two-tailed p = {p_val_r:.2e})."
+        st.markdown(
+            f"""<div style="background-color:#fdf2f5; border-left:4px solid #9e1946; padding:14px 16px; border-radius:6px; font-size:14px; margin-bottom:16px;">
+            Linear correlation between <b>{gene_x}</b> and <b>{gene_y}</b>: <b>r = {r_val:.2f}</b> (two-tailed p = {p_val_r:.2e}).
+            </div>""",
+            unsafe_allow_html=True
         )
 
         buf2 = io.BytesIO()
